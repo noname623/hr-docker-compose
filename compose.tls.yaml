@@ -1,0 +1,11 @@
+services:
+  backend:
+    environment:
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: 'true'
+  web:
+    ports: !override
+      - "443:443"
+    volumes:
+      - ./ht-account-front/nginx-tls.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./tls:/etc/nginx/tls:ro
+      - ./auth-config.json:/usr/share/nginx/html/auth-config.json:ro

@@ -1,0 +1,27 @@
+services:
+  backend:
+    environment:
+      SMTP_ENABLED: "true"
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_AUTH: "false"
+      SMTP_TLS: "false"
+      SMTP_SSL: "false"
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
+      SMTP_FROM: hr@example.test
+    depends_on:
+      mailpit:
+        condition: service_started
+  mailpit:
+    image: ${HR_MAILPIT_IMAGE:-axllent/mailpit:v1.34.1}
+    pull_policy: never
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - mailpit-data:/data
+    ports:
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  mailpit-data:

@@ -1,0 +1,6 @@
+[submodule "hr-account"]
+	path = hr-account
+	url = ../hr-account.git
+[submodule "ht-account-front"]
+	path = ht-account-front
+	url = ../ht-account-front.git

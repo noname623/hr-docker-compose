@@ -1,0 +1,102 @@
+name: hr-absence
+services:
+  db:
+    image: postgres:16-alpine
+    pull_policy: never
+    environment:
+      POSTGRES_DB: ${DB_NAME:-hr-account}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  pgadmin:
+    image: dpage/pgadmin4:9.19
+    pull_policy: never
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?Set PGADMIN_PASSWORD}
+    ports:
+      - "127.0.0.1:5050:80"
+    volumes:
+      - pgadmin-data:/var/lib/pgadmin
+      - ./pgadmin-servers.json:/pgadmin4/servers.json:ro
+    depends_on:
+      db:
+        condition: service_healthy
+  backend:
+    image: ${HR_JAVA_IMAGE:-hr-absence-backend:latest}
+    pull_policy: never
+    entrypoint:
+      - java
+      - -jar
+      - /srv/hrsystem/hr-account.jar
+      - --jmix.localfs.storage-dir=/srv/hrsystem/documents
+      - --jmix.email.async-sending-username=
+      - --server.forward-headers-strategy=framework
+      - --jmix.authserver.use-in-memory-authorization-service=true
+      - --spring.thymeleaf.prefix=file:/srv/hrsystem/login/
+      - --spring.security.oauth2.authorizationserver.client.hr-spa.registration.client-id=hr-spa
+      - --spring.security.oauth2.authorizationserver.client.hr-spa.registration.client-authentication-methods=none
+      - --spring.security.oauth2.authorizationserver.client.hr-spa.registration.authorization-grant-types=authorization_code
+      - --spring.security.oauth2.authorizationserver.client.hr-spa.registration.scopes=hr-api
+      - --spring.security.oauth2.authorizationserver.client.hr-spa.registration.redirect-uris=${HR_PUBLIC_ORIGIN:-http://127.0.0.1:8080}/auth/callback,http://localhost:8080/auth/callback,http://127.0.0.1:5173/auth/callback,http://localhost:5173/auth/callback
+      - --spring.security.oauth2.authorizationserver.client.hr-spa.require-proof-key=true
+      - --spring.security.oauth2.authorizationserver.client.hr-spa.require-authorization-consent=false
+      - --spring.security.oauth2.authorizationserver.client.hr-spa.token.access-token-format=reference
+      - --spring.security.oauth2.authorizationserver.client.hr-spa.token.access-token-time-to-live=1h
+      - --server.servlet.session.timeout=1h
+    environment:
+      MAIN_DATASOURCE_URL: jdbc:postgresql://db:5432/${DB_NAME:-hr-account}
+      MAIN_DATASOURCE_USERNAME: ${DB_USER:-postgres}
+      MAIN_DATASOURCE_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      SERVER_PORT: "9001"
+      SMTP_ENABLED: ${SMTP_ENABLED:-false}
+      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_PORT: ${SMTP_PORT:-25}
+      SMTP_AUTH: ${SMTP_AUTH:-false}
+      SMTP_TLS: ${SMTP_TLS:-false}
+      SMTP_SSL: ${SMTP_SSL:-false}
+      SMTP_POLL_SECONDS: ${SMTP_POLL_SECONDS:-60}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-hr@example.test}
+    volumes:
+      - type: bind
+        source: ./hr-account/build/libs/hr-account-0.0.1-SNAPSHOT.jar
+        target: /srv/hrsystem/hr-account.jar
+        read_only: true
+        bind:
+          create_host_path: false
+      - documents:/srv/hrsystem/documents
+      - type: bind
+        source: ./ht-account-front/deploy/login
+        target: /srv/hrsystem/login
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      db:
+        condition: service_healthy
+  web:
+    image: ${HR_NGINX_IMAGE:-hr-absence-web:latest}
+    pull_policy: never
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - type: bind
+        source: ./ht-account-front/dist
+        target: /usr/share/nginx/html
+        read_only: true
+        bind:
+          create_host_path: false
+      - ./ht-account-front/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [backend]
+volumes:
+  pgdata:
+  documents:
+  pgadmin-data:

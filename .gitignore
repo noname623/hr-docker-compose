@@ -1,0 +1,10 @@
+.env
+.gradle/
+build/
+node_modules/
+dist/
+tls/*.key
+tls/*.crt
+auth-config.json
+!ht-account-front/public/auth-config.json
+/tools/

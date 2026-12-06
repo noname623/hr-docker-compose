@@ -1,0 +1,20 @@
+services:
+  backend:
+    environment:
+      SMTP_ENABLED: "true"
+      SMTP_HOST: mailhog
+      SMTP_PORT: "1025"
+      SMTP_AUTH: "false"
+      SMTP_TLS: "false"
+      SMTP_SSL: "false"
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
+      SMTP_FROM: hr@example.test
+    depends_on:
+      mailhog:
+        condition: service_started
+  mailhog:
+    image: mailhog/mailhog:latest
+    pull_policy: never
+    ports:
+      - "127.0.0.1:8025:8025"
