@@ -3,10 +3,10 @@ COMPOSE ?= docker compose
 .PHONY: build up down logs config tls-up mail-up
 
 build:
-	pwsh -NoProfile -File ./build.ps1
+	$(COMPOSE) build
 
-up: build
-	$(COMPOSE) up --no-build --pull never -d
+up:
+	$(COMPOSE) up --build --wait
 
 down:
 	$(COMPOSE) down
@@ -20,8 +20,8 @@ config:
 	$(COMPOSE) -f compose.yaml -f compose.mailpit.yaml config --quiet
 	$(COMPOSE) -f compose.yaml -f compose.mailhog.yaml config --quiet
 
-tls-up: build
-	$(COMPOSE) -f compose.yaml -f compose.tls.yaml up --no-build --pull never -d
+tls-up:
+	$(COMPOSE) -f compose.yaml -f compose.tls.yaml up --build --wait
 
-mail-up: build
-	$(COMPOSE) -f compose.yaml -f compose.mailhog.yaml up --no-build --pull never -d
+mail-up:
+	$(COMPOSE) -f compose.yaml -f compose.mailpit.yaml up --build --wait

@@ -15,7 +15,6 @@ services:
         condition: service_started
   mailpit:
     image: ${HR_MAILPIT_IMAGE:-axllent/mailpit:v1.34.1}
-    pull_policy: never
     environment:
       MP_DATABASE: /data/mailpit.db
     volumes:

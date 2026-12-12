@@ -2,24 +2,23 @@ name: hr-absence
 services:
   db:
     image: postgres:16-alpine
-    pull_policy: never
     environment:
       POSTGRES_DB: ${DB_NAME:-hr-account}
       POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-hr-local-db}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 3s
       timeout: 3s
       retries: 20
   pgadmin:
     image: dpage/pgadmin4:9.19
-    pull_policy: never
     environment:
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
-      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?Set PGADMIN_PASSWORD}
+      PGADMIN_CONFIG_ALLOW_SPECIAL_EMAIL_DOMAINS: "['example.com']"
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-hr-local-pgadmin}
     ports:
       - "127.0.0.1:5050:80"
     volumes:
@@ -29,8 +28,9 @@ services:
       db:
         condition: service_healthy
   backend:
-    image: ${HR_JAVA_IMAGE:-hr-absence-backend:latest}
-    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
     entrypoint:
       - java
       - -jar
@@ -53,7 +53,7 @@ services:
     environment:
       MAIN_DATASOURCE_URL: jdbc:postgresql://db:5432/${DB_NAME:-hr-account}
       MAIN_DATASOURCE_USERNAME: ${DB_USER:-postgres}
-      MAIN_DATASOURCE_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      MAIN_DATASOURCE_PASSWORD: ${DB_PASSWORD:-hr-local-db}
       SERVER_PORT: "9001"
       SMTP_ENABLED: ${SMTP_ENABLED:-false}
       SMTP_HOST: ${SMTP_HOST:-localhost}
@@ -66,36 +66,25 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-hr@example.test}
     volumes:
-      - type: bind
-        source: ./hr-account/build/libs/hr-account-0.0.1-SNAPSHOT.jar
-        target: /srv/hrsystem/hr-account.jar
-        read_only: true
-        bind:
-          create_host_path: false
       - documents:/srv/hrsystem/documents
-      - type: bind
-        source: ./ht-account-front/deploy/login
-        target: /srv/hrsystem/login
-        read_only: true
-        bind:
-          create_host_path: false
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9001"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 30s
     depends_on:
       db:
         condition: service_healthy
   web:
-    image: ${HR_NGINX_IMAGE:-hr-absence-web:latest}
-    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile.web
     ports:
       - "127.0.0.1:8080:80"
-    volumes:
-      - type: bind
-        source: ./ht-account-front/dist
-        target: /usr/share/nginx/html
-        read_only: true
-        bind:
-          create_host_path: false
-      - ./ht-account-front/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-    depends_on: [backend]
+    depends_on:
+      backend:
+        condition: service_healthy
 volumes:
   pgdata:
   documents:

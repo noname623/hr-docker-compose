@@ -14,7 +14,7 @@ services:
       mailhog:
         condition: service_started
   mailhog:
-    image: mailhog/mailhog:latest
-    pull_policy: never
+    image: mailhog/mailhog:v1.0.1
+    platform: linux/amd64
     ports:
       - "127.0.0.1:8025:8025"

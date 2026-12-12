@@ -1,41 +1,48 @@
 # hr-account
 
-Кадровый кабинет на React, Jmix 2.8.5 и PostgreSQL. Команды запуска выполняются из `D:\hr-docker-compose`.
+Кадровый кабинет на React, Jmix 2.8.5 и PostgreSQL.
 
-## Сборка и запуск
+## Первый запуск
 
-При клонировании используйте `git clone --recurse-submodules <URL репозитория>`, чтобы получить бэкенд и фронтенд. Для уже клонированной папки выполните `git submodule update --init --recursive`.
+Нужны Git и Docker с Compose v2 для Linux-контейнеров. На Windows и macOS можно использовать Docker Desktop, на Linux — Docker Engine с плагином Compose. Для первой сборки нужен доступ к репозиториям проекта, Docker Hub, Gradle Plugin Portal, Maven Central, репозиторию Jmix и npm.
 
-На машине без локального кеша Gradle Wrapper и npm скачивают зависимости при первой сборке. Создайте `.env` по примеру `.env.example`.
+Клонируйте репозиторий с подмодулями и перейдите в каталог проекта.
 
-
-Запустите Docker Desktop в режиме Linux-контейнеров. В `.env` задайте `DB_PASSWORD` и `PGADMIN_PASSWORD`. Имя базы по умолчанию — `hr-account`, пользователь — `postgres`.
-
-```powershell
-pwsh -NoProfile -File ./build.ps1
-docker --context desktop-linux compose up -d --no-build --pull never --wait
-docker --context desktop-linux compose ps
+```sh
+git clone --recurse-submodules <URL-репозитория> hr-docker-compose
+cd hr-docker-compose
+docker compose up --build --wait
 ```
 
-Сборка использует Java 17 и локальные кеши Gradle и npm. Compose подключает `hr-account/build/libs/hr-account-0.0.1-SNAPSHOT.jar` и `ht-account-front/dist`. Для запуска нужны локальные образы PostgreSQL, pgAdmin, Java 17 и Nginx. Compose использует локальные образы `hr-absence-backend:latest` и `hr-absence-web:latest` для Java и Nginx, а приложение берёт из новой сборки. Другие имена образов можно задать в `.env` через `HR_JAVA_IMAGE` и `HR_NGINX_IMAGE`.
+Если каталог уже клонирован, сначала выполните `git submodule update --init --recursive` из корня проекта. Для подмодулей используются права доступа к соответствующим репозиториям.
 
-- Кадровый кабинет доступен на [localhost:8080](http://127.0.0.1:8080/). Фронтенд обращается к Jmix через `/rest`. Вход выполняется по имени пользователя и паролю из Jmix. Доступ к разделам определяется ролями учётной записи. [Настройка входа](ht-account-front/README.md).
-- pgAdmin доступен на [localhost:5050](http://127.0.0.1:5050/). Для подключения к базе используйте сервер `db`, порт `5432` и пароль из `DB_PASSWORD`.
+Compose скачивает образы и собирает JAR и фронтенд внутри Docker. Java, Gradle, Node.js и npm на хосте не требуются. Базовые сервисы рассчитаны на Linux-контейнеры amd64 и arm64.
+
+- Кадровый кабинет доступен на [127.0.0.1:8080](http://127.0.0.1:8080/). Фронтенд обращается к Jmix через `/rest`. Вход выполняется по имени пользователя и паролю из Jmix. Доступ к разделам определяется ролями учётной записи. [Настройка входа](ht-account-front/README.md).
+- pgAdmin доступен на [127.0.0.1:5050](http://127.0.0.1:5050/). При запуске без `.env` используйте `admin@example.com` и `hr-local-pgadmin`. Для подключения к базе используйте хост `db`, порт `5432`, пользователя `postgres` и пароль `hr-local-db`.
 - PostgreSQL, данные pgAdmin и файловое хранилище используют тома Docker.
 
-Для браузерного входа Compose регистрирует публичный OAuth-клиент `hr-spa` с PKCE. При запуске за HTTPS задайте внешний адрес в `HR_PUBLIC_ORIGIN`, например `https://hr.example.org`. OAuth-сеансы хранятся в памяти контейнера Jmix и сбрасываются при его перезапуске.
+Для собственных настроек скопируйте `.env.example` в `.env` и заполните нужные поля. Перед использованием вне локальной разработки задайте собственные пароли. Если том PostgreSQL уже создан, используйте его текущие учётные данные. Изменение `DB_PASSWORD` в `.env` не меняет пароль в существующей базе.
 
-Команды `make build` и `make up` предназначены для сборки и запуска из этого каталога. Журналы бэкенда доступны через `docker compose logs -f backend`.
+Команда `docker compose build` собирает образы отдельно, `docker compose ps` показывает состояние сервисов, а `docker compose logs -f backend` выводит журналы Jmix. Также доступны `make build` и `make up`.
+
+## HTTPS
+
+Для HTTPS подготовьте файлы сертификата и ключа, указанные в [конфигурации Nginx](ht-account-front/nginx-tls.conf), и разместите их в `tls/`. Файл `auth-config.json` в корне проекта задаёт настройки браузерной авторизации. Для встроенной авторизации Jmix достаточно содержимого `{}`. Укажите внешний адрес в `HR_PUBLIC_ORIGIN`, например `https://hr.example.org`, и используйте Compose v2.24.4 или новее.
+
+```sh
+docker compose -f compose.yaml -f compose.tls.yaml up --build --wait
+```
+
+Для браузерного входа Compose регистрирует публичный OAuth-клиент `hr-spa` с PKCE. OAuth-сеансы хранятся в памяти контейнера Jmix и сбрасываются при его перезапуске.
 
 ## Локальная почта
 
-Для тестовой доставки через локальный образ MailHog запустите:
-
-```powershell
-docker --context desktop-linux compose -f compose.yaml -f compose.mailhog.yaml up -d --no-build --pull never --wait
+```sh
+docker compose -f compose.yaml -f compose.mailpit.yaml up --build --wait
 ```
 
-Письма появятся в [MailHog](http://127.0.0.1:8025/). Интервал обработки очереди задаётся через `SMTP_POLL_SECONDS`. Если уже есть образ Mailpit, можно использовать `compose.mailpit.yaml` и при необходимости задать `HR_MAILPIT_IMAGE`.
+Письма доступны в [Mailpit](http://127.0.0.1:8025/). Интервал обработки очереди задаётся через `SMTP_POLL_SECONDS`. Для MailHog используйте `compose.mailhog.yaml`. Его образ рассчитан на amd64, поэтому на arm64 требуется эмуляция.
 
 Для корпоративного шлюза в базовой конфигурации используются `SMTP_ENABLED`, `SMTP_HOST`, `SMTP_PORT` и `SMTP_FROM`. При необходимости дополнительно задайте `SMTP_AUTH`, `SMTP_USER`, `SMTP_PASSWORD` и подходящий режим TLS.
 
