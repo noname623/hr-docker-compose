@@ -1,4 +1,5 @@
 **
+!as-login.html
 !hr-account/
 !hr-account/build.gradle
 !hr-account/settings.gradle
@@ -19,6 +20,3 @@
 !ht-account-front/public/**
 !ht-account-front/src/
 !ht-account-front/src/**
-!ht-account-front/deploy/
-!ht-account-front/deploy/login/
-!ht-account-front/deploy/login/**
