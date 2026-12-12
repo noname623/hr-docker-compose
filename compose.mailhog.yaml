@@ -1,20 +1,20 @@
 services:
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    platform: linux/amd64
+    ports:
+      - "127.0.0.1:8025:8025"
   backend:
+    depends_on:
+      mailhog:
+        condition: service_started
     environment:
-      SMTP_ENABLED: "true"
       SMTP_HOST: mailhog
       SMTP_PORT: "1025"
+      SMTP_ENABLED: "true"
       SMTP_AUTH: "false"
       SMTP_TLS: "false"
       SMTP_SSL: "false"
       SMTP_USER: ""
       SMTP_PASSWORD: ""
       SMTP_FROM: hr@example.test
-    depends_on:
-      mailhog:
-        condition: service_started
-  mailhog:
-    image: mailhog/mailhog:v1.0.1
-    platform: linux/amd64
-    ports:
-      - "127.0.0.1:8025:8025"

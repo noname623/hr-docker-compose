@@ -1,9 +1,3 @@
-$ErrorActionPreference = 'Stop'
-
-Push-Location -LiteralPath $PSScriptRoot
-try {
-    & docker compose build @args
-    exit $LASTEXITCODE
-} finally {
-    Pop-Location
-}
+$composeFile = Join-Path $PSScriptRoot 'compose.yaml'
+& docker compose -f $composeFile build @args
+exit $LASTEXITCODE

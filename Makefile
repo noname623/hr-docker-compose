@@ -1,27 +1,28 @@
 COMPOSE ?= docker compose
+BASE = $(COMPOSE) -f compose.yaml
 
 .PHONY: build up down logs config tls-up mail-up
 
 build:
-	$(COMPOSE) build
+	$(BASE) build
 
 up:
-	$(COMPOSE) up --build --wait
+	$(BASE) up --build --wait
 
 down:
-	$(COMPOSE) down
+	$(BASE) down
 
 logs:
-	$(COMPOSE) logs -f
+	$(BASE) logs -f
 
 config:
-	$(COMPOSE) config --quiet
-	$(COMPOSE) -f compose.yaml -f compose.tls.yaml config --quiet
-	$(COMPOSE) -f compose.yaml -f compose.mailpit.yaml config --quiet
-	$(COMPOSE) -f compose.yaml -f compose.mailhog.yaml config --quiet
+	$(BASE) config --quiet
+	$(BASE) -f compose.tls.yaml config --quiet
+	$(BASE) -f compose.mailpit.yaml config --quiet
+	$(BASE) -f compose.mailhog.yaml config --quiet
 
 tls-up:
-	$(COMPOSE) -f compose.yaml -f compose.tls.yaml up --build --wait
+	$(BASE) -f compose.tls.yaml up --build --wait
 
 mail-up:
-	$(COMPOSE) -f compose.yaml -f compose.mailpit.yaml up --build --wait
+	$(BASE) -f compose.mailpit.yaml up --build --wait

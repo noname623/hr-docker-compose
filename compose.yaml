@@ -1,4 +1,5 @@
 name: hr-absence
+
 services:
   db:
     image: postgres:16-alpine
@@ -12,80 +13,66 @@ services:
       test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 3s
       timeout: 3s
-      retries: 20
-  pgadmin:
-    image: dpage/pgadmin4:9.19
-    environment:
-      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
-      PGADMIN_CONFIG_ALLOW_SPECIAL_EMAIL_DOMAINS: "['example.com']"
-      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-hr-local-pgadmin}
-    ports:
-      - "127.0.0.1:5050:80"
-    volumes:
-      - pgadmin-data:/var/lib/pgadmin
-      - ./pgadmin-servers.json:/pgadmin4/servers.json:ro
-    depends_on:
-      db:
-        condition: service_healthy
+      retries: 30
+
   backend:
     build:
       context: .
-      dockerfile: Dockerfile.backend
-    entrypoint:
-      - java
-      - -jar
-      - /srv/hrsystem/hr-account.jar
-      - --jmix.localfs.storage-dir=/srv/hrsystem/documents
-      - --jmix.email.async-sending-username=
-      - --server.forward-headers-strategy=framework
-      - --jmix.authserver.use-in-memory-authorization-service=true
-      - --spring.thymeleaf.prefix=file:/srv/hrsystem/login/
-      - --spring.security.oauth2.authorizationserver.client.hr-spa.registration.client-id=hr-spa
-      - --spring.security.oauth2.authorizationserver.client.hr-spa.registration.client-authentication-methods=none
-      - --spring.security.oauth2.authorizationserver.client.hr-spa.registration.authorization-grant-types=authorization_code
-      - --spring.security.oauth2.authorizationserver.client.hr-spa.registration.scopes=hr-api
-      - --spring.security.oauth2.authorizationserver.client.hr-spa.registration.redirect-uris=${HR_PUBLIC_ORIGIN:-http://127.0.0.1:8080}/auth/callback,http://localhost:8080/auth/callback,http://127.0.0.1:5173/auth/callback,http://localhost:5173/auth/callback
-      - --spring.security.oauth2.authorizationserver.client.hr-spa.require-proof-key=true
-      - --spring.security.oauth2.authorizationserver.client.hr-spa.require-authorization-consent=false
-      - --spring.security.oauth2.authorizationserver.client.hr-spa.token.access-token-format=reference
-      - --spring.security.oauth2.authorizationserver.client.hr-spa.token.access-token-time-to-live=1h
-      - --server.servlet.session.timeout=1h
+      target: backend
+    depends_on:
+      db:
+        condition: service_healthy
     environment:
       MAIN_DATASOURCE_URL: jdbc:postgresql://db:5432/${DB_NAME:-hr-account}
       MAIN_DATASOURCE_USERNAME: ${DB_USER:-postgres}
       MAIN_DATASOURCE_PASSWORD: ${DB_PASSWORD:-hr-local-db}
+      HR_PUBLIC_ORIGIN: ${HR_PUBLIC_ORIGIN:-http://127.0.0.1:8080}
       SERVER_PORT: "9001"
-      SMTP_ENABLED: ${SMTP_ENABLED:-false}
-      SMTP_HOST: ${SMTP_HOST:-localhost}
-      SMTP_PORT: ${SMTP_PORT:-25}
-      SMTP_AUTH: ${SMTP_AUTH:-false}
-      SMTP_TLS: ${SMTP_TLS:-false}
-      SMTP_SSL: ${SMTP_SSL:-false}
-      SMTP_POLL_SECONDS: ${SMTP_POLL_SECONDS:-60}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      SMTP_FROM: ${SMTP_FROM:-hr@example.test}
+      SMTP_ENABLED: "${SMTP_ENABLED:-false}"
+      SMTP_HOST: "${SMTP_HOST:-localhost}"
+      SMTP_PORT: "${SMTP_PORT:-25}"
+      SMTP_AUTH: "${SMTP_AUTH:-false}"
+      SMTP_TLS: "${SMTP_TLS:-false}"
+      SMTP_SSL: "${SMTP_SSL:-false}"
+      SMTP_POLL_SECONDS: "${SMTP_POLL_SECONDS:-60}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      SMTP_FROM: "${SMTP_FROM:-hr@example.test}"
     volumes:
       - documents:/srv/hrsystem/documents
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9001"]
       interval: 5s
       timeout: 3s
-      retries: 24
-      start_period: 30s
-    depends_on:
-      db:
-        condition: service_healthy
+      start_period: 60s
+      retries: 30
+
   web:
     build:
       context: .
-      dockerfile: Dockerfile.web
-    ports:
-      - "127.0.0.1:8080:80"
+      target: web
     depends_on:
       backend:
         condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:80"
+
+  pgadmin:
+    image: dpage/pgadmin4:9.19
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-hr-local-pgadmin}
+      PGADMIN_CONFIG_ALLOW_SPECIAL_EMAIL_DOMAINS: "['example.com']"
+    ports:
+      - "127.0.0.1:5050:80"
+    volumes:
+      - pgadmin-data:/var/lib/pgadmin
+      - ./pgadmin-servers.json:/pgadmin4/servers.json:ro
+
 volumes:
-  pgdata:
   documents:
+  pgdata:
   pgadmin-data:
